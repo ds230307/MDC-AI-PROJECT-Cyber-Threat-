@@ -195,6 +195,9 @@ footer a:hover{color:var(--primary);}
       <div><label>Input Type</label>
         <select id="inputType"><option value="text">Raw Text</option><option value="url">URL</option><option value="email">Email</option><option value="log">Log Entry</option></select>
       </div>
+      <div id="emailIdGroup" style="display:none"><label for="emailId">Your Email ID (required for Email analysis)</label>
+        <input type="email" id="emailId" placeholder="name@example.com" autocomplete="email">
+      </div>
       <div><label>Analysis Model</label>
         <select id="modelType"><option value="hybrid">BERT-spaCy Hybrid</option><option value="bert">BERT Classifier</option><option value="spacy">spaCy NER</option><option value="rule">Rule-Based Engine</option></select>
       </div>
@@ -425,16 +428,33 @@ function loadSample(type){ document.getElementById('threatText').value = samples
 
 /* ================= ANALYZER ================= */
 let lastAnalysisId = null;
+const inputTypeSelect = document.getElementById('inputType');
+const emailIdGroup = document.getElementById('emailIdGroup');
+function syncEmailField(){
+  const isEmail = inputTypeSelect.value === 'email';
+  emailIdGroup.style.display = isEmail ? 'block' : 'none';
+  document.getElementById('emailId').required = isEmail;
+}
+inputTypeSelect.addEventListener('change', syncEmailField);
+syncEmailField();
+
 async function analyzeThreat(){
   const text = document.getElementById('threatText').value.trim();
   if(text.length < 10){
     showModal('fa-triangle-exclamation','Input Too Short','Please enter at least 10 characters of threat intelligence text to analyze.');
     return;
   }
+  const inputType = document.getElementById('inputType').value;
+  const emailId = document.getElementById('emailId').value.trim();
+  if(inputType === 'email' && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(emailId)){
+    showModal('fa-envelope','Email ID Required','Enter a valid email ID before analyzing email content.');
+    return;
+  }
   const payload = {
-    input_type: document.getElementById('inputType').value,
+    input_type: inputType,
     model: document.getElementById('modelType').value,
-    text: text
+    text: text,
+    email_id: inputType === 'email' ? emailId : null
   };
   try{
     const res = await api.analyze(payload);
