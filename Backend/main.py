@@ -13,20 +13,19 @@ from sqlalchemy import func
 
 try:
     from . import Models as models, schemas
-    from .database import engine, get_db, Base
+    from .database import engine, get_db, Base, IS_PERSISTENT, IS_SQLITE
     from .classifier import classify_threat, scan_indicator
 except ImportError:
     import Models as models
     import schemas
-    from database import engine, get_db, Base
+    from database import engine, get_db, Base, IS_PERSISTENT, IS_SQLITE
     from classifier import classify_threat, scan_indicator
 
-# Create all SQLite tables on startup
+# Create tables and apply the small backward-compatible email_id migration.
 Base.metadata.create_all(bind=engine)
-# Migrate databases created before email analysis was added.
-with engine.begin() as connection:
-    columns = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(analyses)").fetchall()}
-    if "email_id" not in columns:
+from sqlalchemy import inspect
+if "email_id" not in {column["name"] for column in inspect(engine).get_columns("analyses")}:
+    with engine.begin() as connection:
         connection.exec_driver_sql("ALTER TABLE analyses ADD COLUMN email_id VARCHAR(254)")
 
 app = FastAPI(title="CTI Risk Intelligence API", version="1.0.0")
@@ -246,7 +245,13 @@ def dashboard_feed(limit: int = 10, db: Session = Depends(get_db)):
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "service": "CTI Risk Intelligence API"}
+    return {
+        "status": "ok",
+        "service": "CTI Risk Intelligence API",
+        "database": "sqlite" if IS_SQLITE else "postgresql",
+        "persistent_storage": IS_PERSISTENT,
+        "storage_note": None if IS_PERSISTENT else "Temporary SQLite storage: records may be lost when serverless instances restart.",
+    }
 
 
 # ==================== SERVE FRONTEND ====================
