@@ -74,7 +74,7 @@ def analyze(req: schemas.AnalyzeRequest, db: Session = Depends(get_db)):
         raise HTTPException(400, "Unsupported input type")
     email_id = (req.email_id or "").strip()
     if req.input_type == "email":
-        if not re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", email_id):
+        if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email_id):
             raise HTTPException(400, "A valid email ID is required for email analysis")
     else:
         email_id = None
