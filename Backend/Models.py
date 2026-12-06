@@ -9,6 +9,7 @@ class Analysis(Base):
     id = Column(Integer, primary_key=True, index=True)
     timestamp = Column(DateTime, default=datetime.utcnow, index=True)
     input_type = Column(String)
+    email_id = Column(String(254), nullable=True, index=True)
     model_used = Column(String)
     input_text = Column(Text)
     risk_level = Column(String, index=True)      # HIGH / MEDIUM / LOW
