@@ -1,6 +1,9 @@
 from sqlalchemy import Column, Integer, String, Float, Text, DateTime, JSON
 from datetime import datetime
-from database import Base
+try:
+    from .database import Base
+except ImportError:
+    from database import Base
 
 
 class Analysis(Base):
