@@ -446,7 +446,7 @@ async function analyzeThreat(){
   }
   const inputType = document.getElementById('inputType').value;
   const emailId = document.getElementById('emailId').value.trim();
-  if(inputType === 'email' && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(emailId)){
+  if(inputType === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailId)){
     showModal('fa-envelope','Email ID Required','Enter a valid email ID before analyzing email content.');
     return;
   }
