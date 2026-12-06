@@ -1,5 +1,6 @@
 import os
 import random
+import re
 from datetime import datetime, timedelta
 from typing import List
 
@@ -10,13 +11,23 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
-import models
-import schemas
-from database import engine, get_db, Base
-from classifier import classify_threat, scan_indicator
+try:
+    from . import Models as models, schemas
+    from .database import engine, get_db, Base
+    from .classifier import classify_threat, scan_indicator
+except ImportError:
+    import Models as models
+    import schemas
+    from database import engine, get_db, Base
+    from classifier import classify_threat, scan_indicator
 
 # Create all SQLite tables on startup
 Base.metadata.create_all(bind=engine)
+# Migrate databases created before email analysis was added.
+with engine.begin() as connection:
+    columns = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(analyses)").fetchall()}
+    if "email_id" not in columns:
+        connection.exec_driver_sql("ALTER TABLE analyses ADD COLUMN email_id VARCHAR(254)")
 
 app = FastAPI(title="CTI Risk Intelligence API", version="1.0.0")
 
@@ -59,10 +70,20 @@ def analyze(req: schemas.AnalyzeRequest, db: Session = Depends(get_db)):
     if not req.text or len(req.text.strip()) < 10:
         raise HTTPException(400, "Input text too short for analysis")
 
+    if req.input_type not in {"text", "url", "email", "log"}:
+        raise HTTPException(400, "Unsupported input type")
+    email_id = (req.email_id or "").strip()
+    if req.input_type == "email":
+        if not re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", email_id):
+            raise HTTPException(400, "A valid email ID is required for email analysis")
+    else:
+        email_id = None
+
     result = classify_threat(req.text, req.model)
 
     record = models.Analysis(
         input_type=req.input_type,
+        email_id=email_id,
         model_used=req.model,
         input_text=req.text,
         risk_level=result["risk_level"],
@@ -108,6 +129,7 @@ def export_report(analysis_id: int, db: Session = Depends(get_db)):
         "report_id": a.id,
         "generated_at": datetime.utcnow().isoformat(),
         "input_type": a.input_type,
+        "email_id": a.email_id,
         "model_used": a.model_used,
         "risk_level": a.risk_level,
         "confidence": a.confidence,
