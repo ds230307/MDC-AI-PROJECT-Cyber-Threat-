@@ -3,10 +3,12 @@ from typing import List, Dict
 from datetime import datetime
 
 
+
 class AnalyzeRequest(BaseModel):
     input_type: str
     model: str
     text: str
+    email_id: str | None = None
 
 
 class IOCItem(BaseModel):
@@ -22,6 +24,7 @@ class MitreItem(BaseModel):
 class AnalyzeResponse(BaseModel):
     id: int
     timestamp: datetime
+    email_id: str | None = None
     risk_level: str
     confidence: float
     category_scores: Dict[str, float]
